@@ -1,0 +1,189 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lyrical Content Vibe Check: Song Search</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .prediction-box { transition: all 0.3s ease; }
+        :root {
+            --color-indigo-600: #4f46e5;
+            --color-teal-600: #0d9488;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 p-4 sm:p-8 flex items-center justify-center min-h-screen font-sans">
+
+    <div id="app" class="w-full max-w-2xl bg-white rounded-3xl shadow-2xl p-6 sm:p-10 border border-gray-100">
+
+        <h1 class="text-3xl font-extrabold text-gray-800 mb-2 flex items-center">
+            <svg class="w-6 h-6 text-indigo-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            Lyrical Content Vibe Check (Live Search)
+        </h1>
+        <p class="text-gray-500 mb-8 text-md border-b pb-4">
+            Input a song name to pull its Explicit status from the simulated dataset and predict its popularity.
+        </p>
+
+        <!-- 1. Song Input Search Bar -->
+        <div class="mb-8">
+            <label for="song-input" class="block text-lg font-medium text-gray-700 mb-3">
+                Enter Song Title (Try: Vampire, Sprinter, Flowers)
+            </label>
+            <div class="flex space-x-4">
+                <input type="text" id="song-input" placeholder="e.g., Cruel Summer"
+                       class="flex-1 px-4 py-3 text-lg border border-gray-300 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
+                       onkeydown="if(event.key === 'Enter') handleSearch()">
+                <button onclick="handleSearch()" class="px-6 py-3 text-lg font-semibold rounded-xl transition duration-200 shadow-lg bg-indigo-500 text-white hover:bg-indigo-600">
+                    Check Vibe
+                </button>
+            </div>
+        </div>
+
+        <p id="error-message" class="text-red-500 text-sm mb-4 hidden">Song not found in database. Please check spelling or try another title.</p>
+
+        <!-- 2. Computed Result Box -->
+        <div id="result-box" class="prediction-box p-6 rounded-2xl border-4 border-gray-100 bg-gray-50 transition-all duration-300">
+            <div class="flex items-center space-x-4">
+                <div id="prediction-icon" class="w-8 h-8 text-gray-500">
+                    <!-- Icon Placeholder (Music Note) -->
+                    <svg fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 3v10.55a4 4 0 1 0 2 3.45V5h4V3h-6zM10 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/></svg>
+                </div>
+                <h2 id="prediction-vibe" class="text-xl font-bold text-gray-500">
+                    VIBE PREDICTION: Enter a Song Title
+                </h2>
+            </div>
+
+            <div class="mt-4">
+                <p class="text-sm font-medium text-gray-600">
+                    Predicted Average Popularity Score (0-100):
+                </p>
+                <p id="prediction-score" class="text-5xl font-extrabold text-gray-500 mt-1 leading-none">
+                    N/A
+                </p>
+            </div>
+
+            <p class="mt-4 text-gray-600 border-t pt-4 text-sm">
+                <span class="font-semibold">Insight:</span>
+                <span id="prediction-message">Your prediction will appear here after searching.</span>
+            </p>
+        </div>
+
+        <!-- 3. Data Source Footer -->
+        <div class="mt-6 pt-4 border-t text-xs text-gray-400">
+            *Base data derived from $t$-test analysis of Spotify data: Explicit Avg. (78.11), Non-Explicit Avg. (74.84). Song status pulled from simulated Kaggle dataset lookup.
+        </div>
+    </div>
+
+    <script>
+        // --- INJECTED SONG DATABASE ---
+        const SONG_DATABASE = {"Vampire": true, "Flowers": false, "Seven (feat. Latto)": false, "Sprinter": true, "Cruel Summer": false, "Rich Flex": true, "IDOL": false, "KILL BILL": true, "As It Was": false, "Die For You": false, "Unholy": true, "Karma": false, "Snooze": true, "Ella Baila Sola": false};
+
+        // --- CORE ANALYSIS DATA ---
+        const POPULARITY_DATA = {
+            explicit: 78.11,
+            nonExplicit: 74.84,
+        };
+        const DIFFERENCE = (POPULARITY_DATA.explicit - POPULARITY_DATA.nonExplicit).toFixed(2);
+
+        // --- Utilities ---
+        const el = (id) => document.getElementById(id);
+        const ICON_THUMBS_UP = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10h4.764a2 2 0 0 1 1.789 2.894l-3.5 7A2 2 0 0 1 15.263 21H5m4-11V3l4 4m-4 4v8"></path></svg>';
+        const ICON_THUMBS_DOWN = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14h4.764a2 2 0 0 0 1.789-2.894l-3.5-7A2 2 0 0 0 15.263 3H5m4 11v8l4-4m-4-4v-8"></path></svg>';
+        const ICON_MUSIC = '<svg fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 3v10.55a4 4 0 1 0 2 3.45V5h4V3h-6zM10 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/></svg>';
+
+
+        function updatePrediction(isExplicit, songName) {
+            const resultBox = el('result-box');
+            const errorMessage = el('error-message');
+
+            errorMessage.classList.add('hidden'); // Hide error message initially
+
+            if (isExplicit === null) {
+                // Song not found or initial state
+                el('prediction-vibe').textContent = 'VIBE PREDICTION: Enter a Song Title';
+                el('prediction-score').textContent = 'N/A';
+                el('prediction-message').textContent = 'Your prediction will appear here after searching.';
+                el('prediction-icon').innerHTML = ICON_MUSIC;
+                resultBox.className = 'prediction-box p-6 rounded-2xl border-4 border-gray-100 bg-gray-50 transition-all duration-300';
+                el('prediction-icon').className = 'w-8 h-8 text-gray-500';
+
+                if (songName) {
+                    errorMessage.classList.remove('hidden');
+                }
+                return;
+            }
+
+            // --- Computed Values ---
+            const currentScore = isExplicit ? POPULARITY_DATA.explicit : POPULARITY_DATA.nonExplicit;
+
+            let iconHTML, vibeText, colorClass, message;
+
+            if (isExplicit) {
+                // Explicit Chosen (Higher Popularity)
+                iconHTML = ICON_THUMBS_UP;
+                vibeText = `Explicit Song Vibe (${songName})`;
+                colorClass = 'text-indigo-600';
+                message = `Based on your analysis, Explicit songs average ${DIFFERENCE} points higher than non-explicit songs. This song is predicted to have higher popularity potential.`;
+
+            } else {
+                // Non-Explicit Chosen (Lower Popularity, but still high score)
+                iconHTML = ICON_THUMBS_DOWN;
+                vibeText = `Non-Explicit Song Vibe (${songName})`;
+                colorClass = 'text-teal-600';
+                message = `This non-explicit song is predicted to fall near the group average of ${POPULARITY_DATA.nonExplicit.toFixed(2)}.`;
+            }
+
+            // --- Apply Vibe Coded Styles/Content ---
+            el('prediction-vibe').textContent = 'VIBE PREDICTION: ' + vibeText;
+            el('prediction-score').textContent = currentScore.toFixed(2);
+            el('prediction-message').textContent = message;
+            el('prediction-icon').innerHTML = iconHTML;
+
+            // Result Box Styling
+            resultBox.className = 'prediction-box p-6 rounded-2xl border-4 border-indigo-100 bg-indigo-50 transition-all duration-300';
+            el('prediction-icon').className = 'w-8 h-8 ' + colorClass;
+            el('prediction-vibe').className = 'text-xl font-bold ' + colorClass;
+            el('prediction-score').className = 'text-5xl font-extrabold ' + colorClass + ' mt-1 leading-none';
+        }
+
+        function handleSearch() {
+            const inputElement = el('song-input');
+            const songName = inputElement.value.trim();
+
+            if (!songName) {
+                updatePrediction(null, null);
+                return;
+            }
+
+            // Normalize search term (make it case insensitive)
+            const normalizedSearch = songName.toLowerCase();
+
+            // Search local database
+            let explicitStatus = null;
+            let foundSongName = null;
+
+            for (const key in SONG_DATABASE) {
+                if (key.toLowerCase() === normalizedSearch) {
+                    explicitStatus = SONG_DATABASE[key];
+                    foundSongName = key;
+                    break;
+                }
+            }
+
+            if (foundSongName !== null) {
+                updatePrediction(explicitStatus, foundSongName);
+            } else {
+                // Song not found handler
+                updatePrediction(null, songName);
+            }
+        }
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', () => updatePrediction(null, null));
+
+    </script>
+</body>
+</html>
